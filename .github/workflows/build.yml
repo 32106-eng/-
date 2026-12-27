@@ -1,0 +1,38 @@
+name: Build APK from zip
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Unzip source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download src --repo "$GITHUB_REPOSITORY" -p Zenith-ui.zip
+          unzip -q Zenith-ui.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - name: Install NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.22.1" "ndk;27.0.12077973" > /dev/null
+          cargo install cargo-ndk --locked
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          cd Zenith-main
+          chmod +x gradlew
+          ./gradlew :app:assembleDevDebug -Parm64Only=true --stacktrace -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenith-debug-apk
+          path: Zenith-main/app/build/outputs/apk/dev/debug/*.apk
+          if-no-files-found: error
