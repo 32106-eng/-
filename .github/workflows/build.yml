@@ -13,6 +13,13 @@ jobs:
         run: |
           gh release download src --repo "$GITHUB_REPOSITORY" -p Zenith-ui.zip
           unzip -q Zenith-ui.zip
+      - name: Replace private module
+        run: |
+          cd Zenith-main
+          sed -i 's/throw GradleException("Project configuration failed.")/println("No private module")/' settings.gradle.kts
+          DIR=app/src/main/java/com/music/zenith/applemusicblur
+          mkdir -p $DIR
+          printf 'package com.music.zenith.applemusicblur\nobject AppleBlurCore { fun <T> bind(value: T): T = value }\n' > $DIR/AppleBlurCore.kt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,7 +37,7 @@ jobs:
         run: |
           cd Zenith-main
           chmod +x gradlew
-          ./gradlew :app:assembleDevDebug -Parm64Only=true --stacktrace -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
+          ./gradlew :app:assembleDevDebug -Parm64Only=true -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
       - uses: actions/upload-artifact@v4
         with:
           name: zenith-debug-apk
